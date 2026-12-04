@@ -1,0 +1,33 @@
+name: Update IPTV selection
+
+# Upstream (best-fan/iptv-sources) rebuilds cn_all.m3u8 daily at ~05:34 CST,
+# so run afterwards at 06:30 CST (22:30 UTC). Can also be run manually.
+on:
+  schedule:
+    - cron: "30 22 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  select:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Test upstream streams and rebuild the deduped playlist
+        run: python3 scripts/select.py --output cn_dedup.m3u8
+      - name: Commit if the playlist changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add cn_dedup.m3u8
+          if git diff --cached --quiet; then
+            echo "No changes."
+          else
+            git commit -m "chore: refresh deduped IPTV playlist ($(date -u +%F))"
+            git push
+          fi
